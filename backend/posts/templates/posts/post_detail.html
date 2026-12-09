@@ -9,7 +9,9 @@
     <div class="content-block">{{ post.content }}</div>
 
     <p>
-      {% if post.shared_at_linkedin %}
+      {% if post.cancelled_at %}
+        Cancelled at {{ post.cancelled_at }}
+      {% elif post.shared_at_linkedin %}
         Shared at {{ post.shared_at_linkedin }}{% if post.linkedin_post_urn %} — {{ post.linkedin_post_urn }}{% endif %}
       {% else %}
         Not yet shared
@@ -29,6 +31,8 @@
       <dd>{{ post.share_complete_at|default:"—" }}</dd>
       <dt>Shared at LinkedIn</dt>
       <dd>{{ post.shared_at_linkedin|default:"—" }}</dd>
+      <dt>Cancelled at</dt>
+      <dd>{{ post.cancelled_at|default:"—" }}</dd>
       <dt>LinkedIn post URN</dt>
       <dd>{{ post.linkedin_post_urn|default:"—" }}</dd>
       <dt>Created at</dt>
@@ -37,6 +41,13 @@
       <dd>{{ post.updated_at }}</dd>
     </dl>
   </div>
+
+  {% if not post.shared_at_linkedin and not post.cancelled_at %}
+    <form method="post" action="{% url 'posts:cancel' post.pk %}" style="margin-top: 1.25rem;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger" onclick="return confirm('Cancel this post?')">Cancel post</button>
+    </form>
+  {% endif %}
 
   <p style="margin-top: 1.25rem;">
     <a href="{% url 'posts:dashboard' %}">Back to dashboard</a>

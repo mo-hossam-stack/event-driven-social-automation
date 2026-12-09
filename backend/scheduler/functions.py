@@ -32,7 +32,10 @@ def post_scheduler(ctx: inngest.ContextSync) -> str:
     # Step 1: Fetch post — memoized after first success
     post_data = ctx.step.run("fetch-post", lambda: _fetch_post(post_id))
 
-    # Guard: exit early if already completed (handles duplicate events)
+    # Guard: exit early if cancelled or already completed (duplicate events)
+    if post_data["cancelled_at"] is not None:
+        logger.info("Post %s cancelled, skipping", post_id)
+        return "cancelled"
     if post_data["share_complete_at"] is not None:
         logger.info("Post %s already completed, skipping", post_id)
         return "already-completed"
@@ -44,8 +47,11 @@ def post_scheduler(ctx: inngest.ContextSync) -> str:
     # Step 3: Record workflow start (AFTER sleep — timestamps reflect execution)
     ctx.step.run("record-start", lambda: _record_start(post_id))
 
-    # Step 4: Share to LinkedIn
-    ctx.step.run("linkedin-share", lambda: _share_to_linkedin(post_id))
+    # Step 4: Share to LinkedIn (re-checks cancellation after the sleep)
+    result = ctx.step.run("linkedin-share", lambda: _share_to_linkedin(post_id))
+    if result == "cancelled":
+        logger.info("Post %s cancelled during wait, skipping", post_id)
+        return "cancelled"
 
     # Step 5: Record workflow completion
     ctx.step.run("record-completion", lambda: _record_completion(post_id))
@@ -65,6 +71,9 @@ def _fetch_post(post_id: int) -> dict:
     return {
         "id": post.id,
         "share_at": post.share_at.isoformat() if post.share_at else None,
+        "cancelled_at": (
+            post.cancelled_at.isoformat() if post.cancelled_at else None
+        ),
         "share_complete_at": (
             post.share_complete_at.isoformat()
             if post.share_complete_at
@@ -78,8 +87,12 @@ def _record_start(post_id: int) -> None:
     logger.info("Recorded share_start_at (post=%s)", post_id)
 
 
-def _share_to_linkedin(post_id: int) -> None:
+def _share_to_linkedin(post_id: int) -> str:
     post = Post.objects.get(id=post_id)
+
+    if post.cancelled_at:
+        logger.info("Post %s cancelled, skipping", post_id)
+        return "cancelled"
 
     # Idempotency guard: skip if already shared
     if post.shared_at_linkedin:
@@ -88,7 +101,7 @@ def _share_to_linkedin(post_id: int) -> None:
             post_id,
             post.linkedin_post_urn,
         )
-        return
+        return "shared"
 
     try:
         post_urn = share_to_linkedin(post.user, post.content)
@@ -105,6 +118,7 @@ def _share_to_linkedin(post_id: int) -> None:
         linkedin_post_urn=post_urn,
     )
     logger.info("Post %s shared to LinkedIn (urn=%s)", post_id, post_urn)
+    return "shared"
 
 
 def _record_completion(post_id: int) -> None:
