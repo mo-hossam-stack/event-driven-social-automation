@@ -24,6 +24,7 @@ class Post(models.Model):
     share_complete_at = models.DateTimeField(null=True, blank=True)
     share_on_linkedin = models.BooleanField(default=False)
     shared_at_linkedin = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
     linkedin_post_urn = models.CharField(max_length=255, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -22,7 +22,9 @@
             <tr>
               <td>{{ post.content|truncatechars:60 }}</td>
               <td>
-                {% if post.shared_at_linkedin %}
+                {% if post.cancelled_at %}
+                  <span class="badge">Cancelled</span>
+                {% elif post.shared_at_linkedin %}
                   <span class="badge">Published</span>
                 {% elif post.share_at %}
                   <span class="badge">Scheduled</span>
