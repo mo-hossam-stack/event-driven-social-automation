@@ -68,6 +68,13 @@ rav scheduler_server
 5. Restart the server and visit `http://localhost:8000/accounts/linkedin/login/`
 
 
+## Testing
+
+```bash
+cd backend
+../.venv/bin/python manage.py test
+```
+
 ## Re-running Setup
 
 ```bash
